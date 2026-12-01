@@ -12,6 +12,8 @@
 
 ```bash
 module load gnu cuda cmake
+module li #per informazioni
+
 ```
 
 ## Compilazione
@@ -43,3 +45,6 @@ Gli eseguibili si trovano in `build/<directory>/`, ad esempio:
 ./build/matvec/matrix_vector_2d_block 1024 1024
 ./build/reduction/reduction_v3 1048576 256
 ```
+## Consigli utili
+Il numero di blocchi dovrebbe essere un multiplo del numero dei Streaming Multiprocessor.
+Il numero di thread in un blocco dovrebbe essere un multiplo di 32.

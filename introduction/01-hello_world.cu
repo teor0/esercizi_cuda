@@ -1,13 +1,12 @@
 // Copyright 2014, Cranfield University
 // All rights reserved
 // Author: Michał Czapiński (mczapinski@gmail.com)
-//
 // Demonstrates the most basic CUDA concepts on the example
 // of single precision AXPY operation.
 // AXPY stands for y = y + alpha * x, where x, and y are vectors.
 
 #include <iostream>
-
+#include <cuda.h>
 #include <cuda_runtime.h>  // For CUDA runtime API
 #include <helper_cuda.h>  // For checkCudaError macro
 #include <helper_timer.h>  // For CUDA SDK timers
@@ -16,7 +15,9 @@
 //una griglia può avere massimo 65535 blocchi per una griglia di 256 avrò quindi 65535*256=16776960=16MB
 const int N = 15 * 1024 * 1024; // =15728640 circa 15.7 milioni di elementi! che sono float ovvero 4 byte, 
 // quindi (15728640*4)/(1024*1024)=60 MB di vettore
-const dim3 BLOCK_DIM = 256;
+const dim3 BLOCK_DIM = 256; //ricorda, multiplo di 32!
+cudaDeviceProp deviceProp;
+const int SM=deviceProp.multiProcessorCount;
 
 
 //per il build utilizzare -DUSE_SYSTEM_HELPERS=ON
@@ -30,28 +31,14 @@ void CpuSaxpy(int n, float alpha, const float* x, float* y) {
 
 // GPU implementation of AXPY operation - one CUDA thread per vector element.
 __global__ void GpuSaxpy(int n, float alpha, const float* x, float* y) {
-  // TODO Calculate the index of the vector element updated by this thread.
-  // Assume 1D grid of blocks.
   int idx =threadIdx.x+blockIdx.x*blockDim.x;
-  // TODO Make sure that no threads access memory outside the allocated area.
   if(idx<n){
     y[idx]+=alpha*x[idx];
   }
 }
 
-/*
-__global__ void GpuSaxpyFast(int n, float alpha, const float* __restrict__ x, float* __restrict__ y) {
-  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += gridDim.x * blockDim.x) {
-    y[i] += alpha * x[i];
-  }
-}
-
-*/
-
 // GPU implementation of AXPY operation - CUDA thread updates multiple vector elements.
 __global__ void GpuSaxpyMulti(int n, float alpha, const float* x, float* y) {
-  // TODO(later) Implement CUDA kernel where threads update more than one vector element.
-  // Assume 1D grid of blocks.
   int idx=threadIdx.x+blockIdx.x*blockDim.x;
   int thread_count= gridDim.x*blockDim.x;
   for(; idx<n; idx+=thread_count){
@@ -103,19 +90,15 @@ int main(int argc, char** argv) {
 
   // TODO Calculate the number of required thread blocks (one thread per vector element).
   const dim3 GRID_DIM((N + BLOCK_DIM.x - 1) / BLOCK_DIM.x);
-  //int numBlocks = (N + BLOCK_DIM - 1) / BLOCK_DIM;
+  int numBlocks = ((GRID_DIM.x + SM - 1) / SM) * SM; //in questo modo utilizzo un numero di blocchi arrotondato al multiplo successivo di SM
 
   timer->reset();
   timer->start();
-  // TODO Insert the correct kernel invocation parameters.
-  // SBAGLIATI:
-  //GpuSaxpy<<<1,N>>>(N, 0.25f, d_x, d_y);
-  //GpuSaxpy<<<1,N>>>(N, -10.5f, d_x, d_y);
   
   //versione corretta che usa le dimensioni giuste
   //        n° blocchi, n° thread in blocco
-  GpuSaxpy<<<GRID_DIM, BLOCK_DIM>>>(N, 0.25f, d_x, d_y);
-  GpuSaxpy<<<GRID_DIM, BLOCK_DIM>>>(N, -10.5f, d_x, d_y);
+  GpuSaxpy<<<numBlocks, BLOCK_DIM>>>(N, 0.25f, d_x, d_y);
+  GpuSaxpy<<<numBlocks, BLOCK_DIM>>>(N, -10.5f, d_x, d_y);
 
   // This should work as well.
   //GpuSaxpyMulti<<<GRID_DIM, BLOCK_DIM>>>(N, 0.25f, d_x, d_y);
