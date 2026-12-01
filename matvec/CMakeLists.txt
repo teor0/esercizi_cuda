@@ -1,0 +1,3 @@
+add_cuda_exercise(matrix_vector_1thread  01-matrix_vector_1thread.cu)
+add_cuda_exercise(matrix_vector_1d_block 02-matrix_vector_1d_block.cu)
+add_cuda_exercise(matrix_vector_2d_block 03-matrix_vector_2d_block.cu)
