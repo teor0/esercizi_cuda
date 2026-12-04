@@ -34,8 +34,7 @@ __global__ void GpuMatrixAdd(int rows, int cols, const float* A, const float* B,
   // TODO Calculate indices of matrix elements added by this thread. Assume 2D grid of blocks.
   int col = 0;
   int row = 0;
-  // TODO(later) Does it matter if you index rows with x or y dimension of threadIdx and blockIdx?
-
+  // TODO (later) Does it matter if you index rows with x or y dimension of threadIdx and blockIdx?
   // TODO Calculate the element index in the global memory and add the values.
   // TODO Make sure that no threads access memory outside the allocated area.
 }

@@ -10,14 +10,13 @@
 #include <cuda_runtime.h>  // For CUDA runtime API
 #include <helper_cuda.h>  // For checkCudaError macro
 #include <helper_timer.h>  // For CUDA SDK timers
+#include <stdio.h>
 
 // With this implementation and 256 threads per block, works only for up to 16M. Why?
 //una griglia può avere massimo 65535 blocchi per una griglia di 256 avrò quindi 65535*256=16776960=16MB
 const int N = 15 * 1024 * 1024; // =15728640 circa 15.7 milioni di elementi! che sono float ovvero 4 byte, 
 // quindi (15728640*4)/(1024*1024)=60 MB di vettore
 const dim3 BLOCK_DIM = 256; //ricorda, multiplo di 32!
-cudaDeviceProp deviceProp;
-const int SM=deviceProp.multiProcessorCount;
 
 
 //per il build utilizzare -DUSE_SYSTEM_HELPERS=ON
@@ -87,10 +86,19 @@ int main(int argc, char** argv) {
   std::cout << "CPU time: " << timer->getTime() << " ms." << std::endl;
 
 // --------------------- Calculations for GPU implementation ---------------- //
-
+  cudaDeviceProp deviceProp;
+  int deviceCount = 0;
+  cudaError_t error_id = cudaGetDeviceProperties(&deviceProp, deviceCount);
+  if (error_id != cudaSuccess) {
+        printf("cudaGetDeviceCount returned %d\n-> %s\n", static_cast<int>(error_id), cudaGetErrorString(error_id));
+        printf("Result = FAIL\n");
+        exit(EXIT_FAILURE);
+  }
+  int SM = deviceProp.multiProcessorCount;
   // TODO Calculate the number of required thread blocks (one thread per vector element).
   const dim3 GRID_DIM((N + BLOCK_DIM.x - 1) / BLOCK_DIM.x);
-  int numBlocks = ((GRID_DIM.x + SM - 1) / SM) * SM; //in questo modo utilizzo un numero di blocchi arrotondato al multiplo successivo di SM
+  int numBlocks = (((int)GRID_DIM.x + SM - 1) / SM) * SM; //in questo modo utilizzo un numero di blocchi arrotondato al multiplo successivo di SM
+  printf("numBlocks pari a: %d\n", numBlocks)
 
   timer->reset();
   timer->start();
@@ -112,6 +120,7 @@ int main(int argc, char** argv) {
   // CPU has to explicitly wait for the device to complete
   // in order to get meaningful time measurement.
   checkCudaErrors(cudaDeviceSynchronize());
+  
   timer->stop();
   std::cout << "GPU time: " << timer->getTime() << " ms." << std::endl;
 
