@@ -98,7 +98,7 @@ int main(int argc, char** argv) {
   // TODO Calculate the number of required thread blocks (one thread per vector element).
   const dim3 GRID_DIM((N + BLOCK_DIM.x - 1) / BLOCK_DIM.x);
   int numBlocks = (((int)GRID_DIM.x + SM - 1) / SM) * SM; //in questo modo utilizzo un numero di blocchi arrotondato al multiplo successivo di SM
-  printf("numBlocks pari a: %d\n", numBlocks)
+  printf("numBlocks pari a: %d\n", numBlocks);
 
   timer->reset();
   timer->start();

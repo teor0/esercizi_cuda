@@ -103,9 +103,9 @@ int main(int argc, char** argv) {
   //checkCudaErrors(cudaDeviceSynchronize());
   cudaEventRecord(stop,0);
   cudaEventSynchronize(stop);
-  float time:
+  float time;
   cudaEventElapsedTime(&time,start,stop);
-  cout << time; 
+  std::cout << "GPU time: " << time << " ms." << std::endl;
   
   //timer->stop();
   //std::cout << "GPU time: " << timer->getTime() << " ms." << std::endl;
