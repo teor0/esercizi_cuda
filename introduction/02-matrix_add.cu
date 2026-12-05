@@ -4,9 +4,10 @@
 //
 // Adds two matrices on the GPU. Matrices are stored in linear memory in row-major order,
 // i.e. A[i, j] is stored in i * COLS + j element of the vector.
+// esempio elemento: local_A[i * COLS + j]
 
 #include <iostream>
-
+#include <cuda.h>
 #include <cuda_runtime.h>  // For CUDA runtime API
 #include <helper_cuda.h>  // For checkCudaError macro
 #include <helper_timer.h>  // For CUDA SDK timers
@@ -29,6 +30,28 @@ void CpuMatrixAdd(int rows, int cols, const float* A, const float* B, float* C) 
   }
 }
 
+int CalculateStreamingProcessors(){
+  cudaDeviceProp deviceProp;
+  int deviceCount = 0;
+  cudaError_t error_id = cudaGetDeviceProperties(&deviceProp, deviceCount);
+  if (error_id != cudaSuccess) {
+        printf("cudaGetDeviceCount returned %d\n-> %s\n", static_cast<int>(error_id), cudaGetErrorString(error_id));
+        printf("Result = FAIL\n");
+        exit(EXIT_FAILURE);
+  }
+  return deviceProp.multiProcessorCount;
+}
+
+// one CUDA thread per vector element.
+//SOMMA TRA VETTORI Y+a*X
+__global__ void GpuSaxpy(int n, float alpha, const float* x, float* y) {
+  int idx =threadIdx.x+blockIdx.x*blockDim.x;
+  if(idx<n){
+    y[idx]+=alpha*x[idx];
+  }
+}
+
+
 // GPU implementation of matrix add using one CUDA thread per vector element.
 __global__ void GpuMatrixAdd(int rows, int cols, const float* A, const float* B, float* C) {
   // TODO Calculate indices of matrix elements added by this thread. Assume 2D grid of blocks.
@@ -43,7 +66,10 @@ int main(int argc, char** argv) {
 
 // ----------------------- Host memory initialisation ----------------------- //
 
+  // questo è C++
   float* h_A = new float[ROWS * COLS];
+  //in C puro sarebbe così: 
+  //float *h_A = (float*) malloc(ROWS * COLS * sizeof(float));
   float* h_B = new float[ROWS * COLS];
   float* h_C = new float[ROWS * COLS];
 
@@ -60,8 +86,28 @@ int main(int argc, char** argv) {
 
   // TODO Allocate global memory on the GPU.
   float *d_A, *d_B, *d_C;
+  //da implementare anche cudaMallocPitch per accessi allineati!
+  cudaError_t err = cudaMalloc((void**) &d_A,ROWS*COLS*sizeof(float));
+  if (err != cudaSuccess) {
+    fprintf(stderr, "cudaMalloc fallita: %s\n", cudaGetErrorString(err));
+    exit(EXIT_FAILURE);
+  }
+  err = cudaMalloc((void**) &d_B,ROWS*COLS*sizeof(float));
+  if (err != cudaSuccess) {
+    fprintf(stderr, "cudaMalloc fallita: %s\n", cudaGetErrorString(err));
+    exit(EXIT_FAILURE);
+  }
+  err = cudaMalloc((void**) &d_C,ROWS*COLS*sizeof(float));
+  if (err != cudaSuccess) {
+    fprintf(stderr, "cudaMalloc fallita: %s\n", cudaGetErrorString(err));
+    exit(EXIT_FAILURE);
+  }
+
 
   // TODO Copy matrices from the host (CPU) to the device (GPU).
+  cudaMemcpy(d_A,h_A,ROWS*COLS*sizeof(float), cudaMemcpyHostToDevice);
+  cudaMemcpy(d_B,h_B,ROWS*COLS*sizeof(float), cudaMemcpyHostToDevice);
+  cudaMemcpy(d_C,h_C,ROWS*COLS*sizeof(float), cudaMemcpyHostToDevice);
 
 // ------------------------ Calculations on the CPU ------------------------- //
 
@@ -80,15 +126,8 @@ int main(int argc, char** argv) {
   // TODO Calculate the dimension of the grid of blocks (2D).
   const dim3 GRID_DIM;
 
-  timer->reset();
-  timer->start();
-  GpuMatrixAdd<<<GRID_DIM, BLOCK_DIM>>>(ROWS, COLS, d_A, d_B, d_C);
-  checkCudaErrors(cudaDeviceSynchronize());
-
-  timer->stop();
-  std::cout << "GPU time: " << timer->getTime() << " ms." << std::endl;
-
   // TODO Download the resulting matrix d_C from the device and store it in h_A.
+  cudaMemcpy(h_A,d_C,ROWS*COLS*sizeof(float), cudaMemcpyDeviceToHost);
 
   // Now let's check if the results are the same.
   float diff = 0.0f;
