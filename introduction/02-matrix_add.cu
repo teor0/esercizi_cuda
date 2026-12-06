@@ -13,12 +13,24 @@
 #include <helper_timer.h>  // For CUDA SDK timers
 
 // Matrix dimensions. Can you make these input arguments?
-const int ROWS = 4096;
-const int COLS = 4096;
+const int ROWS = 32768;
+const int COLS = 32768;
+//attento al dimensione in memoria! Buona prassi fare un calcolo della dimensione ogni volta prima di eseguire eh
 
-// TODO(later) Play a bit with the block size. Is 16x16 setup the fastest possible?
+// TODO(later) Play a bit with the block size. Is 16x16=256 thread. Is this setup the fastest possible?
 // Note: For meaningful time measurements you need sufficiently large matrix.
-const dim3 BLOCK_DIM(16, 16);
+//occhio a non sforare il limite per blocco!
+//alternative: (32, 8), (32, 16), (32, 32), (64, 4), (8, 8)
+const dim3 BLOCK_DIM(128, 128);
+
+// Risultati con matrice 4096*4096 e blocco 16*16
+// CPU time: 27.183 ms.
+// GPU time: 0.71795 ms
+// Risulati con matrice 8192*8192 e blocchi (16,16), poi (32,16) e (32,32) 
+// Ci si assesta su:
+// GPU time circa 2.23088 ms
+// Conseguenze di ciò è il memory bound!
+// Come visto a lezioni, c'entra molto l'accesso in memoria allineato e coalesced
 
 // Simple CPU implementation of matrix addition.
 void CpuMatrixAdd(int rows, int cols, const float* A, const float* B, float* C) {
@@ -42,16 +54,6 @@ int CalculateStreamingProcessors(){
   return deviceProp.multiProcessorCount;
 }
 
-// one CUDA thread per vector element.
-//SOMMA TRA VETTORI Y+a*X
-__global__ void GpuSaxpy(int n, float alpha, const float* x, float* y) {
-  int idx =threadIdx.x+blockIdx.x*blockDim.x;
-  if(idx<n){
-    y[idx]+=alpha*x[idx];
-  }
-}
-
-
 // GPU implementation of matrix add using one CUDA thread per vector element.
 __global__ void GpuMatrixAdd(int rows, int cols, const float* A, const float* B, float* C) {
   // TODO Calculate indices of matrix elements added by this thread. Assume 2D grid of blocks.
@@ -59,6 +61,12 @@ __global__ void GpuMatrixAdd(int rows, int cols, const float* A, const float* B,
   int row = threadIdx.y + blockIdx.y * blockDim.y;
   // TODO (later) Does it matter if you index rows with x or y dimension of threadIdx 
   // and blockIdx?
+  /*
+  Sì, conta, per le prestazioni. I thread di un warp hanno threadIdx.x consecutivo. Se x indicizza le colonne, 
+  i thread di un warp accedono a elementi adiacenti in memoria (idx, idx+1, idx+2, ...), quindi gli accessi sono coalesced: la GPU li serve con poche transazioni di memoria.
+  Se invece usi x per le righe, thread consecutivi accedono a indirizzi distanti l'uno dall'altro, gli accessi diventano strided, non coalesced, e la banda effettiva cala parecchio.
+  Regola pratica: con layout row-major, x deve corrispondere alla dimensione che varia più velocemente in memoria, cioè le colonne.
+  */
   // TODO Calculate the element index in the global memory and add the values.
   // TODO Make sure that no threads access memory outside the allocated area.
   //senza controllo, i thread in più della griglia fanno saltare tutto
