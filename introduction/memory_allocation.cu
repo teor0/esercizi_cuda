@@ -40,7 +40,7 @@ int main(int argc, char** argv){
             exit(EXIT_FAILURE);
     }
     int SM = deviceProp.multiProcessorCount;
-    const dim3 GRID_DIM((N + BLOCK_DIM.x - 1) / BLOCK_DIM.x);
+    const dim3 GRID_DIM=((N + BLOCK_DIM.x - 1) / BLOCK_DIM.x);
     int numBlocks = (((int)GRID_DIM.x + SM - 1) / SM) * SM;
 
     
