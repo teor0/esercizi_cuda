@@ -1,15 +1,22 @@
 /*
+Esercizio ricostruito dal file: Hands-on CUDA exercises di Nvidia
+di cui però non ho ritrovato il sorgente.
+Traccia: reverse array
 Given an input array {a0, a1, …, an-1} in pointer d_a, store the
 reversed array {an-1, an-2, …, a0} in pointer d_b
-Only one thread block launched, to reverse an array of size
-N = numThreads = 256 elements
-All you have to do is implement the body of the
-kernel “reverseArrayBlock()”
+VARIANTE 1:
+Only one thread block launched, to reverse an array of size N = numThreads = 256 elements
 Each thread moves a single element to reversed position
-Read input from d_a pointer
-Store output in reversed location in d_b pointer
-*/
+Note:
+    Read input from d_a pointer
+    Store output in reversed location in d_b pointer
 
+VARIANTE 2:
+Multiple 256-thread blocks launched. To reverse an array of size N, N/256 blocks
+Note that now you must compute both:
+    The reversed location within the block
+    The reversed offset to the start of the block
+*/
 #include <cuda.h>
 #include <cuda_runtime.h>  // For CUDA runtime API
 #include <helper_cuda.h>  // For checkCudaError macro
@@ -20,21 +27,15 @@ const int N=256;
 const dim3 BLOCK_DIM=256;
 
 __global__ void ReverseArray(int N,double *d_a, double *d_b){
-
-
-
     int tid = threadIdx.x;
     if(tid<N)
         d_b[N-1-tid]=d_a[tid];
-    // versione con shared memory
-    /*
-    __shared__ int s_data[N];
-    int tid = threadIdx.x;
-    s_data[tid] = d_a[tid];              // load into shared memory
-    __syncthreads();                     // wait until the whole block has loaded
-    d_b[tid] = s_data[N - 1 - tid];      // write reversed order
-    */
+}
 
+__global__ void ReverseArrayMulti(int N,double *d_a, double *d_b){
+    int tid = threadIdx.x+blockIdx.x*blockDim.x; //INDICE GLOBALE NEL BLOCCO
+    if(tid<N)
+        d_b[N-1-tid]=d_a[tid];
 }
 
 int main(int argc, char** argv){
@@ -53,10 +54,13 @@ int main(int argc, char** argv){
 
     cudaMemcpy(d_a,h_a,N*sizeof(double),cudaMemcpyHostToDevice);
 
-    //const dim3 GRID_DIM=(N-BLOCK_DIM.x+1)/BLOCK_DIM.x;
+    const dim3 GRID_DIM=N/BLOCK_DIM.x;
 
-    //NON è GRID_DIM in questo caso. Singolo blocco
-    ReverseArray<<<1,BLOCK_DIM>>>(N,d_a,d_b);
+    // Singolo blocco
+    //ReverseArray<<<1,BLOCK_DIM>>>(N,d_a,d_b);
+    // Multiblocco
+    ReverseArrayMulti<<<GRID_DIM,BLOCK_DIM>>>(N,d_a,d_b);
+
     checkCudaErrors(cudaDeviceSynchronize());
 
     checkCudaErrors(cudaMemcpy(h_b,d_b,N*sizeof(double),cudaMemcpyDeviceToHost));

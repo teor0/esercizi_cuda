@@ -43,6 +43,9 @@ int main(int argc, char** argv){
     const dim3 GRID_DIM=((N + BLOCK_DIM.x - 1) / BLOCK_DIM.x);
 
     GpuKernel<<<GRID_DIM,BLOCK_DIM>>>(N,d_a);
+
+    checkCudaErrors(cudaDeviceSynchronize());
+
     // Part 4
     checkCudaErrors(cudaMemcpy(h_a,d_a,N*sizeof(int),cudaMemcpyDeviceToHost));
 

@@ -84,6 +84,8 @@ int main(int argc, char** argv){
 
     GpuPrint<<<numBlocks,BLOCK_DIM>>>(N,d_b);
 
+    checkCudaErrors(cudaDeviceSynchronize());
+
     // Part 4
     cudaMemcpy(h_a,d_b,N*sizeof(float),cudaMemcpyDeviceToHost);
 
