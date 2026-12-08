@@ -7,7 +7,6 @@
 //
 
 #include <iostream>
-
 #include <cuda_runtime.h>  // For CUDA runtime API
 #include <helper_cuda.h>  // For checkCudaError macro
 #include <helper_timer.h>  // For CUDA SDK timers
@@ -18,7 +17,7 @@ const int COLS = 4096;
 
 // TODO(later) Play a bit with the block size.
 // Note: For meaningful time measurements you need sufficiently large matrix.
-// const dim3 BLOCK_DIM  ?????
+const dim3 BLOCK_DIM(16,16);
 
 // Simple CPU implementation of matrix-vector product.
 void CpuMatrixVector(int rows, int cols, const float* A, const float* x, float* y) {
@@ -34,10 +33,14 @@ void CpuMatrixVector(int rows, int cols, const float* A, const float* x, float* 
 
 // GPU implementation of matrix_vector product: see if you can use
 // one thread per row. You'll need to get the addressing right!
-__global__ void gpuMatrixVector(int rows, int cols, const float* A,
-				const float* x, float* y) {
-
-  // TODO
+__global__ void gpuMatrixVector(int rows, int cols, const float* A,const float* x, float* y) {
+  int tidx = threadIdx.x + blockIdx.x*blockDim.x; 
+  if((tidx <rows) ){
+    float tmp = 0;
+    for (int i=0; i < cols; i++)
+      tmp+= A[tidx*cols+i] * x[i];
+    y[tidx] = tmp;
+  }
 }
 
 int main(int argc, char** argv) {
@@ -47,7 +50,7 @@ int main(int argc, char** argv) {
   float* h_A = new float[ROWS * COLS];
   float* h_x = new float[COLS];
   float* h_y = new float[ROWS];
-  float* h_y_d = new float[ROWS];
+  float* h_y_d = new float[ROWS]; //da utilizzare come confronto con h_y
 
   srand(time(0));
   for (int row = 0; row < ROWS; ++row) {
@@ -63,7 +66,14 @@ int main(int argc, char** argv) {
   // TODO Allocate global memory on the GPU.
   float *d_A, *d_x, *d_y;
 
+  checkCudaErrors(cudaMalloc(&d_A, ROWS*COLS*sizeof(float)));
+  checkCudaErrors(cudaMalloc(&d_x, COLS*sizeof(float)));
+  checkCudaErrors(cudaMalloc(&d_y, ROWS*sizeof(float)));
+
   // TODO Copy matrices from the host (CPU) to the device (GPU).
+  checkCudaErrors(cudaMemcpy(d_A,h_A,ROWS*COLS*sizeof(float),cudaMemcpyHostToDevice));
+  checkCudaErrors(cudaMemcpy(d_x,h_x,COLS*sizeof(float),cudaMemcpyHostToDevice));
+  checkCudaErrors(cudaMemcpy(d_y,h_y,ROWS*sizeof(float),cudaMemcpyHostToDevice));
 
 // ------------------------ Calculations on the CPU ------------------------- //
 
@@ -80,17 +90,18 @@ int main(int argc, char** argv) {
 // ------------------------ Calculations on the GPU ------------------------- //
 
   // TODO Calculate the dimension of the grid of blocks (2D).
-  const dim3 GRID_DIM;
+  const dim3 GRID_DIM=(ROWS+BLOCK_DIM.x-1)/BLOCK_DIM.x;
 
   timer->reset();
   timer->start();
-//  gpuMatrixVector<<<GRID_DIM, BLOCK_DIM>>>(ROWS, COLS, d_A, d_x, d_y);
+  gpuMatrixVector<<<GRID_DIM, BLOCK_DIM>>>(ROWS, COLS, d_A, d_x, d_y);
   checkCudaErrors(cudaDeviceSynchronize());
 
   timer->stop();
   std::cout << "GPU time: " << timer->getTime() << " ms." << std::endl;
 
   // TODO Download the resulting vector d_y from the device and store it in h_y_d.
+  checkCudaErrors(cudaMemcpy(h_y_d,d_y,ROWS*sizeof(float),cudaMemcpyDeviceToHost));
 
   // Now let's check if the results are the same.
   float diff = 0.0f;

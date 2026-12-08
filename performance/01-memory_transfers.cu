@@ -7,7 +7,6 @@
 // global memory coalescing requirements), and the use of cudaMemcpy2D routine.
 
 #include <iostream>
-
 #include <cuda_runtime.h>
 #include <helper_cuda.h>
 #include <helper_timer.h>
@@ -20,26 +19,29 @@ const int ROWS = 4096;
 // What happens if it naturaly meets the alignment requirements (multiple of 128)?
 // What happens if it does not? What happens if COLS becomes small? Why?
 
+
+
 int main(int argc, char** argv) {
 
 // ----------------------- Host memory initialisation ----------------------- //
 
   // TODO Allocate h_A in page-locked memory.
   float* h_A = 0;
-  // checkCudaErrors(cudaHostAlloc(...));
+  checkCudaErrors(cudaHostAlloc((void**) &h_A, ROWS*COLS*sizeof(float), cudaHostAllocDefault));
 
   // h_B is allocated in pageable memory.
   float* h_B = new float[ROWS * COLS];
 
+
   // TODO Uncomment when h_A is properly allocated.
-//  srand(time(0));
-//  for (int row = 0; row < ROWS; ++row) {
-//    for (int col = 0; col < COLS; ++col) {
-//      int idx = row * COLS + col;
-//      h_A[idx] = static_cast<float>(rand()) / RAND_MAX;
-//      h_B[idx] = static_cast<float>(rand()) / RAND_MAX;
-//    }
-//  }
+ srand(time(0));
+ for (int row = 0; row < ROWS; ++row) {
+   for (int col = 0; col < COLS; ++col) {
+     int idx = row * COLS + col;
+     h_A[idx] = static_cast<float>(rand()) / RAND_MAX;
+     h_B[idx] = static_cast<float>(rand()) / RAND_MAX;
+   }
+ }
 
 // ---------------- Device memory allocation (no alignment) ----------------- //
 
@@ -100,7 +102,14 @@ int main(int argc, char** argv) {
   checkCudaErrors(cudaFree(d_B));
 
   // TODO Allocate d_A and d_B with correct row allignment.
-  // checkCudaErrors(cudaMallocPitch(...));
+  size_t pitch_A=0;
+  checkCudaErrors(cudaMallocPitch((void**) &d_A, &pitch_A, COLS*sizeof(float), ROWS));
+  pitch_A/= sizeof(float);
+  std::cout << "Pitch di dimensioni: " << pitch_A << std::endl;
+  size_t pitch_B=0;
+  checkCudaErrors(cudaMallocPitch((void**) &d_B, &pitch_B, COLS*sizeof(float), ROWS));
+  pitch_B/= sizeof(float);
+ 
 
 // ---------------- Upload data to the GPU (with alignment) ----------------- //
 
@@ -109,7 +118,8 @@ int main(int argc, char** argv) {
   timer->reset();
   timer->start();
   // TODO Upload h_A to the GPU using cudaMemcpy2D.
-  // checkCudaErrors(cudaMemcpy2D(...));
+  checkCudaErrors(cudaMemcpy2D(d_A, pitch_A*sizeof(float), h_A, COLS*sizeof(float),
+                                COLS*sizeof(float),ROWS, cudaMemcpyHostToDevice));
 
   timer->stop();
   std::cout << "Page-locked memory: " << timer->getTime() << " ms ("
@@ -118,7 +128,8 @@ int main(int argc, char** argv) {
   timer->reset();
   timer->start();
   // TODO Upload h_B to the GPU using cudaMemcpy2D.
-  // checkCudaErrors(cudaMemcpy2D(...));
+   checkCudaErrors( cudaMemcpy2D(d_B, pitch_B*sizeof(float), h_B, COLS*sizeof(float),
+                                COLS*sizeof(float),ROWS, cudaMemcpyHostToDevice));
 
   timer->stop();
   std::cout << "Pageable memory:    " << timer->getTime() << " ms ("
@@ -131,7 +142,8 @@ int main(int argc, char** argv) {
   timer->reset();
   timer->start();
   // TODO Download d_A from the GPU using cudaMemcpy2D.
-  // checkCudaErrors(cudaMemcpy2D(...));
+  checkCudaErrors( cudaMemcpy2D(h_A, COLS*sizeof(float), d_A, pitch_A*sizeof(float),
+                                COLS*sizeof(float),ROWS, cudaMemcpyDeviceToHost));
 
   timer->stop();
   std::cout << "Page-locked memory: " << timer->getTime() << " ms ("
@@ -140,7 +152,8 @@ int main(int argc, char** argv) {
   timer->reset();
   timer->start();
   // TODO Download d_B from the GPU using cudaMemcpy2D.
-  // checkCudaErrors(cudaMemcpy2D(...));
+  checkCudaErrors(cudaMemcpy2D(h_B, COLS*sizeof(float), d_B, pitch_B*sizeof(float),
+                                COLS*sizeof(float),ROWS, cudaMemcpyDeviceToHost));
 
   timer->stop();
   std::cout << "Pageable memory:    " << timer->getTime() << " ms ("
@@ -151,6 +164,9 @@ int main(int argc, char** argv) {
   delete timer;
 
   // TODO Deallocate d_A, d_B, and h_A correctly
+  checkCudaErrors(cudaFreeHost(h_A));
+  checkCudaErrors(cudaFree(d_A));
+  checkCudaErrors(cudaFree(d_B));
 
   delete[] h_B;
 
