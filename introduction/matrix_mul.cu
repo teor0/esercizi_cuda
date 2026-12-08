@@ -1,6 +1,6 @@
 // Source esercizio: https://www.olcf.ornl.gov/cuda-training-series/
 // Esercizio modificato rispetto al codice fornito in origine.
-#include <stdio>
+#include <stdio.h>
 #include <cuda.h>
 #include <cuda_runtime.h>  // For CUDA runtime API
 #include <helper_cuda.h>  // For checkCudaError macro
@@ -52,13 +52,13 @@ int main(){
   cudaEvent_t start_cpu, stop_cpu;
   cudaEventCreate(&start_cpu);
   cudaEventCreate(&stop_cpu);
-  cudaEventRecord(start,0);
+  cudaEventRecord(start_cpu,0);
 
   mmul<<<grid, block>>>(d_A, d_B, d_C, DSIZE);
-  cudaEventRecord(stop,0);
-  checkCudaErrors(cudaEventSynchronize(stop));
+  cudaEventRecord(stop_cpu,0);
+  checkCudaErrors(cudaEventSynchronize(stop_cpu));
   float time;
-  cudaEventElapsedTime(&time,start,stop);
+  cudaEventElapsedTime(&time,start_cpu,stop_cpu);
   printf("GPU time: %.3f ms. \n", time);
 
   // Copy results back to host
