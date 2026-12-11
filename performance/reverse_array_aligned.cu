@@ -20,6 +20,8 @@ __global__ void ReverseArray(double *d_a, double *d_b){
 
 __global__ void ReverseArrayMulti(double *d_b, const double *d_a){
 
+    //in questo caso ci si muovo dentro il blocco per copiare i valori
+    //di d_a. mentre per effettuare il reverse ci si muovo nella griglia!
     //Reversed location within the block: blockDim.x - 1 - threadIdx.x
     
     extern __shared__ double s_data[];    
@@ -28,8 +30,7 @@ __global__ void ReverseArrayMulti(double *d_b, const double *d_a){
     __syncthreads();
 
     //Reversed offset of the block, plus reversed location within the block
-    int outOffset = blockDim.x * (gridDim.x - 1 - blockIdx.x);
-    int out       = outOffset + threadIdx.x;
+    int out =  threadIdx.x +  blockDim.x * (gridDim.x - 1 - blockIdx.x);;
     
     d_b[out] = s_data[blockDim.x - 1 - threadIdx.x];
 }
