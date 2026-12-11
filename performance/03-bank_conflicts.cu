@@ -119,7 +119,7 @@ int main(int argc, char** argv) {
   int result = CpuReduction(N, numbers);
 
   timer->stop();
-  std::cout << "CPU:                     " << timer->getTime() << " ms, sum = " << result << std::endl;
+  std::cout << "CPU:  " << timer->getTime() << " ms, sum = " << result << std::endl;
 
 // ---------------------- Kernel launch specifications ---------------------- //
 

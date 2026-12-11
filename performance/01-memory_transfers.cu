@@ -19,6 +19,14 @@ const int ROWS = 4096;
 // What happens if it naturaly meets the alignment requirements (multiple of 128)?
 // What happens if it does not? What happens if COLS becomes small? Why?
 
+/*
+con COLS < 128, il throughput GB/s passa da 12-13 GB/s per tutto, a 8GB/s per tutti i trasferimenti tranne row-aligned con Memcpy2D 
+che resta a circa 10GB/s.
+se COLS vicino a 128 ma minore, a 6-7 GB/s per tutto con valori piccolo minori di 128 questo perché
+il padding pesa molto in proporzione.
+Con COLS multiplo di 128 il pitch coincide con COLS e le prestazioni stanno tutte attorno a 12-13 GB/s
+*/ 
+
 
 
 int main(int argc, char** argv) {
